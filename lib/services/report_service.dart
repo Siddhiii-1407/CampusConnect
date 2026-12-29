@@ -59,8 +59,12 @@ class ReportService {
         .single();
 
     final oldPath = report.imagePath;
-    if (oldPath != null && oldPath != imagePath) {
-      await _client.storage.from(_imageBucket).remove([oldPath]);
+    if (oldPath != null && oldPath.isNotEmpty && oldPath != imagePath) {
+      try {
+        await _client.storage.from(_imageBucket).remove([oldPath]);
+      } catch (_) {
+        // Best-effort cleanup; the report and new image are already saved.
+      }
     }
   }
 
@@ -79,11 +83,16 @@ class ReportService {
 
   static Future<ItemReport> _reportFromRow(Map<String, dynamic> row) async {
     final imagePath = row['image_path'] as String?;
-    final imageUrl = imagePath == null
-        ? null
-        : await _client.storage
-              .from(_imageBucket)
-              .createSignedUrl(imagePath, 86400);
+    String? imageUrl;
+    if (imagePath != null && imagePath.isNotEmpty) {
+      try {
+        imageUrl = await _client.storage
+            .from(_imageBucket)
+            .createSignedUrl(imagePath, 86400);
+      } catch (_) {
+        imageUrl = null;
+      }
+    }
     return ItemReport.fromMap(row, imageUrl: imageUrl);
   }
 

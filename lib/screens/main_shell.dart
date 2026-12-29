@@ -18,7 +18,23 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _tab = 0;
   String _browseQuery = '';
-  StudentSession get _user => AuthService.currentUser!;
+  StudentSession? _loadedProfile;
+  late Stream<List<ItemReport>> _reportsStream;
+  StudentSession? get _user => _loadedProfile ?? AuthService.currentUser;
+
+  @override
+  void initState() {
+    super.initState();
+    _reportsStream = ReportService.watchReports();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    final profile = await AuthService.loadProfile();
+    if (mounted && profile != null) {
+      setState(() => _loadedProfile = profile);
+    }
+  }
 
   Future<void> _openForm(String type,
       {ItemReport? report, required String studentName}) async {
@@ -68,8 +84,12 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final user = _user;
+    if (user == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     return StreamBuilder<List<ItemReport>>(
-      stream: ReportService.watchReports(),
+      stream: _reportsStream,
       builder: (context, reportsSnapshot) {
         if (reportsSnapshot.hasError) {
           return Scaffold(
@@ -89,7 +109,9 @@ class _MainShellState extends State<MainShell> {
                         textAlign: TextAlign.center),
                     const SizedBox(height: 12),
                     OutlinedButton(
-                      onPressed: () => setState(() {}),
+                      onPressed: () => setState(() {
+                        _reportsStream = ReportService.watchReports();
+                      }),
                       child: const Text('Try again'),
                     ),
                   ],
@@ -104,12 +126,12 @@ class _MainShellState extends State<MainShell> {
         }
         final reports = reportsSnapshot.data!;
         final profile = StudentProfile(
-          name: _user.name,
-          email: _user.email,
-          college: _user.college,
+          name: user.name,
+          email: user.email,
+          college: user.college,
         );
         final myReports =
-            reports.where((report) => report.ownerId == _user.uid).toList();
+            reports.where((report) => report.ownerId == user.uid).toList();
         final pages = [
           _HomeTab(
             reports: reports,
@@ -170,9 +192,12 @@ class _MainShellState extends State<MainShell> {
   Future<void> _saveProfile(
       String name, String college, BuildContext pageContext) async {
     try {
-      await AuthService.updateProfile(name: name, college: college);
+      final updated =
+          await AuthService.updateProfile(name: name, college: college);
+      if (mounted) {
+        setState(() => _loadedProfile = updated);
+      }
       if (pageContext.mounted) {
-        setState(() {});
         ScaffoldMessenger.of(pageContext)
             .showSnackBar(const SnackBar(content: Text('Profile updated.')));
       }
@@ -660,6 +685,7 @@ class _ProfileTab extends StatefulWidget {
 class _ProfileTabState extends State<_ProfileTab> {
   late final _name = TextEditingController(text: widget.profile.name);
   late final _college = TextEditingController(text: widget.profile.college);
+  bool _saving = false;
 
   @override
   void didUpdateWidget(covariant _ProfileTab oldWidget) {
@@ -727,15 +753,28 @@ class _ProfileTabState extends State<_ProfileTab> {
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
-          onPressed: () {
-            if (_name.text.trim().isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Student name is required.')));
-              return;
-            }
-            widget.onSave(_name.text, _college.text, context);
-          },
-          icon: const Icon(Icons.save_outlined),
+          onPressed: _saving
+              ? null
+              : () async {
+                  if (_name.text.trim().isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('Student name is required.')));
+                    return;
+                  }
+                  setState(() => _saving = true);
+                  try {
+                    await widget.onSave(_name.text, _college.text, context);
+                  } finally {
+                    if (mounted) setState(() => _saving = false);
+                  }
+                },
+          icon: _saving
+              ? const SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.save_outlined),
           label: const Text('Save profile'),
         ),
         const SizedBox(height: 8),

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
@@ -45,6 +43,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   String _category = 'ID Card';
   DateTime _date = DateTime.now();
   XFile? _image;
+  Uint8List? _imageBytes;
   bool _saving = false;
 
   bool get _editing => widget.report != null;
@@ -77,7 +76,14 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
     try {
       final image = await _picker.pickImage(
           source: ImageSource.gallery, maxWidth: 1400, imageQuality: 82);
-      if (image != null && mounted) setState(() => _image = image);
+      if (image == null) return;
+      final bytes = await image.readAsBytes();
+      if (mounted) {
+        setState(() {
+          _image = image;
+          _imageBytes = bytes;
+        });
+      }
     } on PlatformException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -121,6 +127,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
       contact: _contact.text.trim(),
       date: _date,
       imageUrl: previous?.imageUrl,
+      imagePath: previous?.imagePath,
     );
     try {
       await ReportService.saveReport(
@@ -170,8 +177,8 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                     border: Border.all(color: const Color(0xFFE0E6EF)),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: _image != null
-                      ? Image.file(File(_image!.path), fit: BoxFit.cover)
+                  child: _imageBytes != null
+                      ? Image.memory(_imageBytes!, fit: BoxFit.cover)
                       : imageUrl != null
                           ? Image.network(imageUrl,
                               fit: BoxFit.cover,

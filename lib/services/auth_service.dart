@@ -60,16 +60,47 @@ class AuthService {
     required String password,
   }) async {
     try {
-      await _client.auth.signInWithPassword(
+      final response = await _client.auth.signInWithPassword(
         email: email.trim(),
         password: password,
       );
+      if (response.session == null) {
+        throw const AuthServiceException(
+          'session-missing',
+          'Could not create a login session. Please try again.',
+        );
+      }
     } on AuthException catch (error) {
       throw AuthServiceException(error.code ?? '', error.message);
     }
   }
 
-  static Future<void> updateProfile({
+  static Future<StudentSession?> loadProfile() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+    final fallback = _sessionFor(user)!;
+    try {
+      final row = await _client
+          .from('profiles')
+          .select('name, email, college')
+          .eq('id', user.id)
+          .maybeSingle();
+      if (row == null) return fallback;
+      final name = (row['name'] as String?)?.trim();
+      final college = (row['college'] as String?)?.trim();
+      final email = (row['email'] as String?)?.trim();
+      return StudentSession(
+        uid: user.id,
+        name: (name == null || name.isEmpty) ? fallback.name : name,
+        email: (email == null || email.isEmpty) ? fallback.email : email,
+        college: college ?? fallback.college,
+      );
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  static Future<StudentSession> updateProfile({
     required String name,
     required String college,
   }) async {
@@ -93,6 +124,12 @@ class AuthService {
         .single();
     await _client.auth.updateUser(
       UserAttributes(data: {'name': updatedName, 'college': updatedCollege}),
+    );
+    return StudentSession(
+      uid: user.id,
+      name: updatedName,
+      email: user.email ?? '',
+      college: updatedCollege,
     );
   }
 

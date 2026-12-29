@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'screens/auth_screen.dart';
 import 'screens/main_shell.dart';
+import 'services/auth_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -115,10 +116,12 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> {
   bool _showSplash = true;
+  late final Stream<StudentSession?> _authStream;
 
   @override
   void initState() {
     super.initState();
+    _authStream = AuthScreen.authStateChanges;
     Future<void>.delayed(const Duration(milliseconds: 1100), () {
       if (mounted) setState(() => _showSplash = false);
     });
@@ -161,15 +164,21 @@ class _SplashScreenState extends State<SplashScreen> {
       );
     }
 
-    return StreamBuilder(
-      stream: AuthScreen.authStateChanges,
+    return StreamBuilder<StudentSession?>(
+      stream: _authStream,
+      initialData: AuthService.currentUser,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData &&
+            !snapshot.hasError) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        return snapshot.data == null ? const AuthScreen() : const MainShell();
+        final session = snapshot.hasError
+            ? (snapshot.data ?? AuthService.currentUser)
+            : snapshot.data;
+        return session == null ? const AuthScreen() : const MainShell();
       },
     );
   }

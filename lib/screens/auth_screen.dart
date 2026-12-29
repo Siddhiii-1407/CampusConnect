@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/auth_service.dart';
@@ -21,6 +22,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _registering = false;
   bool _busy = false;
   bool _hidePassword = true;
+  String? _statusMessage;
 
   @override
   void dispose() {
@@ -33,7 +35,10 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _statusMessage = null;
+    });
     try {
       if (_registering) {
         await AuthService.register(
@@ -48,9 +53,13 @@ class _AuthScreenState extends State<AuthScreen> {
           password: _passwordController.text,
         );
       }
+      TextInput.finishAutofillContext();
     } on AuthServiceException catch (error) {
       if (error.code == 'email-confirmation-required' && mounted) {
-        setState(() => _registering = false);
+        setState(() {
+          _registering = false;
+          _statusMessage = error.message;
+        });
         _passwordController.clear();
       }
       _showMessage(_authError(error));
@@ -74,6 +83,10 @@ class _AuthScreenState extends State<AuthScreen> {
       case 'invalid-credential':
       case 'invalid_credentials':
         return 'The email or password is incorrect.';
+      case 'email_not_confirmed':
+        return 'Please confirm your email address first, then sign in.';
+      case 'over_email_send_rate_limit':
+        return 'Too many confirmation emails sent. Please wait a bit and try again.';
       case 'email-confirmation-required':
         return error.message;
       case 'network-request-failed':
@@ -150,10 +163,40 @@ class _AuthScreenState extends State<AuthScreen> {
                     style: const TextStyle(color: Colors.black54),
                   ),
                   const SizedBox(height: 22),
+                  if (_statusMessage != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5EDFF),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFB9CCF8)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.mark_email_read_outlined,
+                            color: Color(0xFF173B75),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _statusMessage!,
+                              style: const TextStyle(
+                                color: Color(0xFF173B75),
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   Form(
                     key: _formKey,
-                    child: Column(
-                      children: [
+                    child: AutofillGroup(
+                      child: Column(
+                        children: [
                         if (_registering) ...[
                           TextFormField(
                             controller: _nameController,
@@ -234,7 +277,8 @@ class _AuthScreenState extends State<AuthScreen> {
                             return null;
                           },
                         ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -254,7 +298,10 @@ class _AuthScreenState extends State<AuthScreen> {
                   TextButton(
                     onPressed: _busy
                         ? null
-                        : () => setState(() => _registering = !_registering),
+                        : () => setState(() {
+                            _registering = !_registering;
+                            _statusMessage = null;
+                          }),
                     child: Text(
                       _registering
                           ? 'Already have an account? Sign in'
