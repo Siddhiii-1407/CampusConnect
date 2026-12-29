@@ -1,12 +1,12 @@
 # CampusConnect — College Lost & Found
 
-CampusConnect is an offline Flutter Android demo for students to report lost
-belongings and return found items to their owners. It does not require a
-Firebase project or internet connection.
+CampusConnect is a Flutter app for students to report lost belongings and
+return found items to their owners. It uses Supabase Authentication, Postgres,
+and private Supabase Storage for accounts, reports, and photos.
 
 ## Features
 
-- Splash screen and local demo registration and sign-in
+- Splash screen and student email/password registration and sign-in
 - Student profile with name, email, and college
 - Campus dashboard with live lost/found totals and recent reports
 - Create and edit Lost or Found reports, including category, location, date,
@@ -21,22 +21,44 @@ Firebase project or internet connection.
 - Flutter 3.47 or later (Dart 3.13 or later)
 - Android Studio with Android SDK and an emulator, or a USB-debugging Android
   device
-- Accounts, profiles, and reports are held in memory and reset when the app
-  closes. This build is for local demonstration only; it does not sync data
-  between devices.
+- A Supabase project
+
+## Supabase setup
+
+1. Create a Supabase project at [supabase.com/dashboard](https://supabase.com/dashboard).
+2. In the project dashboard, open **SQL Editor**, paste the contents of
+   [`supabase/setup.sql`](supabase/setup.sql), and run it. This creates the
+   profile and report tables, row-level security policies, a private image
+   bucket, and enables report change notifications.
+3. In **Project Settings → API**, copy the **Project URL** and **publishable
+   key**. A publishable key is intended for client apps; never use a secret or
+   `service_role` key in the Flutter app.
+4. Enable email/password sign-in in **Authentication → Sign In / Providers**.
+   If email confirmation is enabled, users must confirm their address before
+   signing in.
+5. From PowerShell, run the app on a connected phone:
+
+   ```powershell
+   flutter devices
+   flutter run -d YOUR_DEVICE_ID
+   ```
+
+   The project URL and Supabase publishable key are configured in `lib/main.dart`.
+   The publishable key is intended for client apps; never put a secret or
+   `service_role` key in the Flutter app.
+
+The SQL setup script can be copied directly from
+[`supabase/setup.sql`](supabase/setup.sql).
 
 ## Run on Android
 
 ```powershell
 flutter doctor
 flutter devices
-flutter run
 ```
 
-In Android Studio, open the project root (the folder containing `pubspec.yaml`),
-wait for Gradle sync, select an Android emulator or connected device, and run
-the Flutter configuration. The first run may take longer while Android
-dependencies are downloaded.
+Use the Supabase-configured `flutter run` command above to launch on a
+USB-connected device.
 
 ## Build the release APK
 
@@ -71,5 +93,6 @@ storage.rules
 pubspec.yaml
 ```
 
-The Firestore and Storage rules are retained from the cloud-backed version and
-are not used by this offline demo.
+The Firebase Firestore and Storage rules files are retained from an earlier
+version and are not used by this app. Supabase access is controlled by the SQL
+policies in `supabase/setup.sql`.

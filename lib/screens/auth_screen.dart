@@ -49,6 +49,10 @@ class _AuthScreenState extends State<AuthScreen> {
         );
       }
     } on AuthServiceException catch (error) {
+      if (error.code == 'email-confirmation-required' && mounted) {
+        setState(() => _registering = false);
+        _passwordController.clear();
+      }
       _showMessage(_authError(error));
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -58,6 +62,8 @@ class _AuthScreenState extends State<AuthScreen> {
   String _authError(AuthServiceException error) {
     switch (error.code) {
       case 'email-already-in-use':
+      case 'user_already_exists':
+      case 'email_exists':
         return 'An account already exists for this email.';
       case 'invalid-email':
         return 'Enter a valid email address.';
@@ -66,11 +72,14 @@ class _AuthScreenState extends State<AuthScreen> {
       case 'user-not-found':
       case 'wrong-password':
       case 'invalid-credential':
+      case 'invalid_credentials':
         return 'The email or password is incorrect.';
+      case 'email-confirmation-required':
+        return error.message;
       case 'network-request-failed':
         return 'Check your internet connection and try again.';
       default:
-        return 'Authentication failed. Please try again.';
+        return error.message;
     }
   }
 
@@ -100,29 +109,39 @@ class _AuthScreenState extends State<AuthScreen> {
                         color: const Color(0xFFE5EDFF),
                         borderRadius: BorderRadius.circular(23),
                       ),
-                      child: const Icon(Icons.school_rounded,
-                          size: 40, color: Color(0xFF173B75)),
+                      child: const Icon(
+                        Icons.school_rounded,
+                        size: 40,
+                        color: Color(0xFF173B75),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text('CampusConnect',
-                      textAlign: TextAlign.center,
-                      style:
-                          TextStyle(fontSize: 27, fontWeight: FontWeight.w800)),
+                  const Text(
+                    'CampusConnect',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800),
+                  ),
                   const SizedBox(height: 5),
-                  const Text('Lost Something? Find It Here.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54)),
+                  const Text(
+                    'Lost Something? Find It Here.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.black54),
+                  ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Offline demo: accounts and reports stay on this device only while the app is open.',
+                    'Your account is managed securely by Supabase. Confirm your email before signing in.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.black45, fontSize: 12),
                   ),
                   const SizedBox(height: 30),
-                  Text(_registering ? 'Join your campus' : 'Welcome back',
-                      style: const TextStyle(
-                          fontSize: 22, fontWeight: FontWeight.bold)),
+                  Text(
+                    _registering ? 'Join your campus' : 'Welcome back',
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 7),
                   Text(
                     _registering
@@ -140,9 +159,11 @@ class _AuthScreenState extends State<AuthScreen> {
                             controller: _nameController,
                             textCapitalization: TextCapitalization.words,
                             decoration: const InputDecoration(
-                                labelText: 'Student name',
-                                prefixIcon: Icon(Icons.person_outline)),
-                            validator: (value) => _registering &&
+                              labelText: 'Student name',
+                              prefixIcon: Icon(Icons.person_outline),
+                            ),
+                            validator: (value) =>
+                                _registering &&
                                     (value == null || value.trim().isEmpty)
                                 ? 'Enter your name'
                                 : null,
@@ -152,10 +173,11 @@ class _AuthScreenState extends State<AuthScreen> {
                             controller: _collegeController,
                             textCapitalization: TextCapitalization.words,
                             decoration: const InputDecoration(
-                                labelText: 'College name',
-                                prefixIcon:
-                                    Icon(Icons.account_balance_outlined)),
-                            validator: (value) => _registering &&
+                              labelText: 'College name',
+                              prefixIcon: Icon(Icons.account_balance_outlined),
+                            ),
+                            validator: (value) =>
+                                _registering &&
                                     (value == null || value.trim().isEmpty)
                                 ? 'Enter your college name'
                                 : null,
@@ -167,8 +189,9 @@ class _AuthScreenState extends State<AuthScreen> {
                           keyboardType: TextInputType.emailAddress,
                           autofillHints: const [AutofillHints.email],
                           decoration: const InputDecoration(
-                              labelText: 'College email',
-                              prefixIcon: Icon(Icons.email_outlined)),
+                            labelText: 'College email',
+                            prefixIcon: Icon(Icons.email_outlined),
+                          ),
                           validator: (value) {
                             final email = value?.trim() ?? '';
                             if (email.isEmpty) return 'Enter your email';
@@ -186,17 +209,20 @@ class _AuthScreenState extends State<AuthScreen> {
                           autofillHints: [
                             _registering
                                 ? AutofillHints.newPassword
-                                : AutofillHints.password
+                                : AutofillHints.password,
                           ],
                           decoration: InputDecoration(
                             labelText: 'Password',
                             prefixIcon: const Icon(Icons.lock_outline),
                             suffixIcon: IconButton(
                               onPressed: () => setState(
-                                  () => _hidePassword = !_hidePassword),
-                              icon: Icon(_hidePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined),
+                                () => _hidePassword = !_hidePassword,
+                              ),
+                              icon: Icon(
+                                _hidePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
                             ),
                           ),
                           validator: (value) {
@@ -215,21 +241,25 @@ class _AuthScreenState extends State<AuthScreen> {
                   FilledButton(
                     onPressed: _busy ? null : _submit,
                     style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 15)),
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                    ),
                     child: _busy
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : Text(_registering ? 'Create account' : 'Sign in'),
                   ),
                   TextButton(
                     onPressed: _busy
                         ? null
                         : () => setState(() => _registering = !_registering),
-                    child: Text(_registering
-                        ? 'Already have an account? Sign in'
-                        : 'New to CampusConnect? Create account'),
+                    child: Text(
+                      _registering
+                          ? 'Already have an account? Sign in'
+                          : 'New to CampusConnect? Create account',
+                    ),
                   ),
                 ],
               ),

@@ -126,7 +126,6 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
       await ReportService.saveReport(
         report: report,
         image: _image,
-        existingImageUrl: previous?.imageUrl,
       );
       if (mounted) Navigator.pop(context, true);
     } catch (error) {

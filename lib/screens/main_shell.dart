@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../models/item_report.dart';
@@ -171,16 +169,32 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _saveProfile(
       String name, String college, BuildContext pageContext) async {
-    await AuthService.updateProfile(name: name, college: college);
-    if (pageContext.mounted) {
-      setState(() {});
-      ScaffoldMessenger.of(pageContext)
-          .showSnackBar(const SnackBar(content: Text('Profile updated.')));
+    try {
+      await AuthService.updateProfile(name: name, college: college);
+      if (pageContext.mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(pageContext)
+            .showSnackBar(const SnackBar(content: Text('Profile updated.')));
+      }
+    } catch (error) {
+      if (pageContext.mounted) {
+        ScaffoldMessenger.of(pageContext).showSnackBar(
+          SnackBar(content: Text('Could not update profile: $error')),
+        );
+      }
     }
   }
 
   Future<void> _logout(BuildContext pageContext) async {
-    await AuthService.signOut();
+    try {
+      await AuthService.signOut();
+    } catch (error) {
+      if (pageContext.mounted) {
+        ScaffoldMessenger.of(pageContext).showSnackBar(
+          SnackBar(content: Text('Could not sign out: $error')),
+        );
+      }
+    }
   }
 
   void _showDetails(ItemReport report) {
@@ -197,8 +211,8 @@ class _MainShellState extends State<MainShell> {
               if (report.imageUrl != null)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(16),
-                  child: Image.file(
-                    File(report.imageUrl!),
+                  child: Image.network(
+                    report.imageUrl!,
                     height: 210,
                     width: double.infinity,
                     fit: BoxFit.cover,

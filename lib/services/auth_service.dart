@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class StudentSession {
   final String uid;
@@ -16,29 +16,21 @@ class StudentSession {
 
 class AuthServiceException implements Exception {
   final String code;
+  final String message;
 
-  const AuthServiceException(this.code);
-}
-
-class _Account {
-  final String password;
-  StudentSession session;
-
-  _Account({required this.password, required this.session});
+  const AuthServiceException(this.code, this.message);
 }
 
 class AuthService {
-  static final Map<String, _Account> _accounts = {};
-  static final StreamController<StudentSession?> _authChanges =
-      StreamController<StudentSession?>.broadcast();
-  static StudentSession? _currentUser;
+  static SupabaseClient get _client => Supabase.instance.client;
 
-  static Stream<StudentSession?> get authStateChanges async* {
-    yield _currentUser;
-    yield* _authChanges.stream;
-  }
+  static Stream<StudentSession?> get authStateChanges => _client
+      .auth
+      .onAuthStateChange
+      .map((state) => _sessionFor(state.session?.user));
 
-  static StudentSession? get currentUser => _currentUser;
+  static StudentSession? get currentUser =>
+      _sessionFor(_client.auth.currentUser);
 
   static Future<void> register({
     required String name,
@@ -46,54 +38,74 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    final normalizedEmail = email.trim().toLowerCase();
-    if (_accounts.containsKey(normalizedEmail)) {
-      throw const AuthServiceException('email-already-in-use');
+    try {
+      final response = await _client.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: {'name': name.trim(), 'college': college.trim()},
+      );
+      if (response.session == null) {
+        throw const AuthServiceException(
+          'email-confirmation-required',
+          'Account created. Check your email to confirm it, then sign in.',
+        );
+      }
+    } on AuthException catch (error) {
+      throw AuthServiceException(error.code ?? '', error.message);
     }
-
-    final session = StudentSession(
-      uid: 'local-${DateTime.now().microsecondsSinceEpoch}',
-      name: name.trim(),
-      email: normalizedEmail,
-      college: college.trim(),
-    );
-    _accounts[normalizedEmail] =
-        _Account(password: password, session: session);
-    _setCurrentUser(session);
   }
 
   static Future<void> login({
     required String email,
     required String password,
   }) async {
-    final account = _accounts[email.trim().toLowerCase()];
-    if (account == null || account.password != password) {
-      throw const AuthServiceException('invalid-credential');
+    try {
+      await _client.auth.signInWithPassword(
+        email: email.trim(),
+        password: password,
+      );
+    } on AuthException catch (error) {
+      throw AuthServiceException(error.code ?? '', error.message);
     }
-    _setCurrentUser(account.session);
   }
 
   static Future<void> updateProfile({
     required String name,
     required String college,
   }) async {
-    final user = _currentUser;
+    final user = _client.auth.currentUser;
     if (user == null) throw StateError('No student is signed in.');
 
-    final updated = StudentSession(
-      uid: user.uid,
-      name: name.trim(),
-      email: user.email,
-      college: college.trim(),
+    final updatedName = name.trim();
+    final updatedCollege = college.trim();
+    await _client
+        .from('profiles')
+        .upsert(
+          {
+            'id': user.id,
+            'email': user.email ?? '',
+            'name': updatedName,
+            'college': updatedCollege,
+          },
+          onConflict: 'id',
+        )
+        .select('id')
+        .single();
+    await _client.auth.updateUser(
+      UserAttributes(data: {'name': updatedName, 'college': updatedCollege}),
     );
-    _accounts[user.email]!.session = updated;
-    _setCurrentUser(updated);
   }
 
-  static Future<void> signOut() async => _setCurrentUser(null);
+  static Future<void> signOut() => _client.auth.signOut();
 
-  static void _setCurrentUser(StudentSession? user) {
-    _currentUser = user;
-    _authChanges.add(user);
+  static StudentSession? _sessionFor(User? user) {
+    if (user == null) return null;
+    final metadata = user.userMetadata ?? const <String, dynamic>{};
+    return StudentSession(
+      uid: user.id,
+      name: metadata['name'] as String? ?? 'Student',
+      email: user.email ?? '',
+      college: metadata['college'] as String? ?? '',
+    );
   }
 }

@@ -1,9 +1,31 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'screens/auth_screen.dart';
 import 'screens/main_shell.dart';
 
-void main() => runApp(const CampusConnectApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  const supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://uxtgsbkljvvlxjwbzldk.supabase.co',
+  );
+  const supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: 'sb_publishable_8wxRR6Z_XvgwEfjgGfCU1w_ovLTvZxR',
+  );
+
+  if (supabaseUrl.isEmpty || supabasePublishableKey.isEmpty) {
+    runApp(const SupabaseSetupRequiredApp());
+    return;
+  }
+
+  await Supabase.initialize(
+    url: supabaseUrl,
+    publishableKey: supabasePublishableKey,
+  );
+  runApp(const CampusConnectApp());
+}
 
 class CampusConnectApp extends StatelessWidget {
   const CampusConnectApp({super.key});
@@ -41,6 +63,45 @@ class CampusConnectApp extends StatelessWidget {
         ),
       ),
       home: const SplashScreen(),
+    );
+  }
+}
+
+class SupabaseSetupRequiredApp extends StatelessWidget {
+  const SupabaseSetupRequiredApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.cloud_off_outlined,
+                  size: 52,
+                  color: Color(0xFF173B75),
+                ),
+                SizedBox(height: 16),
+                Text(
+                  'Supabase configuration required',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: 10),
+                Text(
+                  'Run the app with SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY dart-defines. See README.md for setup steps.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

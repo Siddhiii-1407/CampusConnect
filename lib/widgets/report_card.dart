@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../models/item_report.dart';
@@ -40,8 +38,8 @@ class ReportCard extends StatelessWidget {
               if (report.imageUrl != null)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(13),
-                  child: Image.file(
-                    File(report.imageUrl!),
+                  child: Image.network(
+                    report.imageUrl!,
                     width: 58,
                     height: 58,
                     fit: BoxFit.cover,
