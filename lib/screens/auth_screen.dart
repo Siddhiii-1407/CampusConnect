@@ -68,6 +68,20 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    setState(() {
+      _busy = true;
+      _statusMessage = null;
+    });
+    try {
+      await AuthService.signInWithGoogle();
+    } on AuthServiceException catch (error) {
+      _showMessage(_authError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   String _authError(AuthServiceException error) {
     switch (error.code) {
       case 'email-already-in-use':
@@ -294,6 +308,29 @@ class _AuthScreenState extends State<AuthScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : Text(_registering ? 'Create account' : 'Sign in'),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Expanded(child: Divider()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'or',
+                          style: TextStyle(color: Colors.grey.shade600),
+                        ),
+                      ),
+                      const Expanded(child: Divider()),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _signInWithGoogle,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    icon: const Icon(Icons.g_mobiledata_rounded, size: 26),
+                    label: const Text('Continue with Google'),
                   ),
                   TextButton(
                     onPressed: _busy

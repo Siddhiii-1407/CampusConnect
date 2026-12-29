@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class StudentSession {
@@ -70,6 +71,19 @@ class AuthService {
           'Could not create a login session. Please try again.',
         );
       }
+    } on AuthException catch (error) {
+      throw AuthServiceException(error.code ?? '', error.message);
+    }
+  }
+
+  static const _mobileRedirectUrl = 'io.supabase.campusconnect://login-callback';
+
+  static Future<void> signInWithGoogle() async {
+    try {
+      await _client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: kIsWeb ? null : _mobileRedirectUrl,
+      );
     } on AuthException catch (error) {
       throw AuthServiceException(error.code ?? '', error.message);
     }
