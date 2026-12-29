@@ -1,0 +1,242 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../services/auth_service.dart';
+
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
+
+  static Stream<StudentSession?> get authStateChanges =>
+      AuthService.authStateChanges;
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _collegeController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _registering = false;
+  bool _busy = false;
+  bool _hidePassword = true;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _collegeController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _busy = true);
+    try {
+      if (_registering) {
+        await AuthService.register(
+          name: _nameController.text,
+          college: _collegeController.text,
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
+      } else {
+        await AuthService.login(
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
+      }
+    } on AuthServiceException catch (error) {
+      _showMessage(_authError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _authError(AuthServiceException error) {
+    switch (error.code) {
+      case 'email-already-in-use':
+        return 'An account already exists for this email.';
+      case 'invalid-email':
+        return 'Enter a valid email address.';
+      case 'weak-password':
+        return 'Choose a password with at least 6 characters.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'The email or password is incorrect.';
+      case 'network-request-failed':
+        return 'Check your internet connection and try again.';
+      default:
+        return 'Authentication failed. Please try again.';
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      height: 72,
+                      width: 72,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5EDFF),
+                        borderRadius: BorderRadius.circular(23),
+                      ),
+                      child: const Icon(Icons.school_rounded,
+                          size: 40, color: Color(0xFF173B75)),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text('CampusConnect',
+                      textAlign: TextAlign.center,
+                      style:
+                          TextStyle(fontSize: 27, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 5),
+                  const Text('Lost Something? Find It Here.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.black54)),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Offline demo: accounts and reports stay on this device only while the app is open.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.black45, fontSize: 12),
+                  ),
+                  const SizedBox(height: 30),
+                  Text(_registering ? 'Join your campus' : 'Welcome back',
+                      style: const TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 7),
+                  Text(
+                    _registering
+                        ? 'Create an account to connect with your campus.'
+                        : 'Sign in to browse and manage campus reports.',
+                    style: const TextStyle(color: Colors.black54),
+                  ),
+                  const SizedBox(height: 22),
+                  Form(
+                    key: _formKey,
+                    child: Column(
+                      children: [
+                        if (_registering) ...[
+                          TextFormField(
+                            controller: _nameController,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: const InputDecoration(
+                                labelText: 'Student name',
+                                prefixIcon: Icon(Icons.person_outline)),
+                            validator: (value) => _registering &&
+                                    (value == null || value.trim().isEmpty)
+                                ? 'Enter your name'
+                                : null,
+                          ),
+                          const SizedBox(height: 13),
+                          TextFormField(
+                            controller: _collegeController,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: const InputDecoration(
+                                labelText: 'College name',
+                                prefixIcon:
+                                    Icon(Icons.account_balance_outlined)),
+                            validator: (value) => _registering &&
+                                    (value == null || value.trim().isEmpty)
+                                ? 'Enter your college name'
+                                : null,
+                          ),
+                          const SizedBox(height: 13),
+                        ],
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          decoration: const InputDecoration(
+                              labelText: 'College email',
+                              prefixIcon: Icon(Icons.email_outlined)),
+                          validator: (value) {
+                            final email = value?.trim() ?? '';
+                            if (email.isEmpty) return 'Enter your email';
+                            if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                .hasMatch(email)) {
+                              return 'Enter a valid email address';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 13),
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: _hidePassword,
+                          autofillHints: [
+                            _registering
+                                ? AutofillHints.newPassword
+                                : AutofillHints.password
+                          ],
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              onPressed: () => setState(
+                                  () => _hidePassword = !_hidePassword),
+                              icon: Icon(_hidePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined),
+                            ),
+                          ),
+                          validator: (value) {
+                            final password = value ?? '';
+                            if (password.isEmpty) return 'Enter your password';
+                            if (_registering && password.length < 6) {
+                              return 'Use at least 6 characters';
+                            }
+                            return null;
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 15)),
+                    child: _busy
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(_registering ? 'Create account' : 'Sign in'),
+                  ),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() => _registering = !_registering),
+                    child: Text(_registering
+                        ? 'Already have an account? Sign in'
+                        : 'New to CampusConnect? Create account'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
